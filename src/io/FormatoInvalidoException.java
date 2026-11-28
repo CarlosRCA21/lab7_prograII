@@ -2,17 +2,18 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
-package editor.io;
+package io;
 
-public class ExtensionInvalidaException extends EdtException {
+
+public class FormatoInvalidoException extends EdtException {
 
     private static final long serialVersionUID = 1L;
 
-    public ExtensionInvalidaException(String mensaje) {
+    public FormatoInvalidoException(String mensaje) {
         super(mensaje);
     }
 
-    public ExtensionInvalidaException(String mensaje, Throwable causa) {
+    public FormatoInvalidoException(String mensaje, Throwable causa) {
         super(mensaje, causa);
     }
 }

@@ -1,6 +1,6 @@
-
 package ui;
 
+import io.ArchivoCorruptoException;
 import io.EdtException;
 import io.EdtReader;
 import io.EdtWriter;
@@ -29,7 +29,8 @@ import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.text.StyledDocument;
 
-public class VentanaPrincipal extends JFrame{
+public class VentanaPrincipal extends JFrame {
+
     private JTextPane panel = new JTextPane();
     private BarraHerramientas barra = new BarraHerramientas(panel);
     private JLabel etiquetaEstado = new JLabel();
@@ -39,27 +40,27 @@ public class VentanaPrincipal extends JFrame{
     private long fechaCreacion = 0;
     private String autor = System.getProperty("user.name", "");
 
-    private DocumentListener oyente = new DocumentListener(){
-        public void insertUpdate(DocumentEvent e){
+    private DocumentListener oyente = new DocumentListener() {
+        public void insertUpdate(DocumentEvent e) {
             marcarModificado();
         }
 
-        public void removeUpdate(DocumentEvent e){
+        public void removeUpdate(DocumentEvent e) {
             marcarModificado();
         }
 
-        public void changedUpdate(DocumentEvent e){
+        public void changedUpdate(DocumentEvent e) {
             marcarModificado();
         }
     };
 
-    public VentanaPrincipal(){
+    public VentanaPrincipal() {
         setSize(900, 600);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
-            public void windowClosing(WindowEvent e){
+            public void windowClosing(WindowEvent e) {
                 salir();
             }
         });
@@ -75,7 +76,7 @@ public class VentanaPrincipal extends JFrame{
         actualizarEstado();
     }
 
-    private JMenuBar crearMenu(){
+    private JMenuBar crearMenu() {
         JMenuBar menuBar = new JMenuBar();
 
         JMenu menuArchivo = new JMenu("Archivo");
@@ -94,11 +95,11 @@ public class VentanaPrincipal extends JFrame{
         return menuBar;
     }
 
-    private JMenuItem crearItem(String texto, int tecla, boolean conShift, ActionListener accion){
+    private JMenuItem crearItem(String texto, int tecla, boolean conShift, ActionListener accion) {
         JMenuItem item = new JMenuItem(texto);
-        if(tecla != 0){
+        if (tecla != 0) {
             int mascara = InputEvent.CTRL_DOWN_MASK;
-            if(conShift){
+            if (conShift) {
                 mascara = mascara | InputEvent.SHIFT_DOWN_MASK;
             }
             item.setAccelerator(KeyStroke.getKeyStroke(tecla, mascara));
@@ -107,8 +108,8 @@ public class VentanaPrincipal extends JFrame{
         return item;
     }
 
-    private void nuevo(){
-        if(!confirmarCambios()){
+    private void nuevo() {
+        if (!confirmarCambios()) {
             return;
         }
         instalarDocumento(AdaptadorDocumento.nuevoDocumento());
@@ -118,25 +119,46 @@ public class VentanaPrincipal extends JFrame{
         actualizarEstado();
     }
 
-    private void abrir(){
-        if(!confirmarCambios()){
+    private void abrir() {
+
+        if (!confirmarCambios()) {
             return;
         }
         JFileChooser selector = new JFileChooser();
         selector.setFileFilter(new FileNameExtensionFilter("Documentos EDT (*.edt)", "edt"));
-        if(selector.showOpenDialog(this) != JFileChooser.APPROVE_OPTION){
+        if (selector.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
         File archivo = selector.getSelectedFile();
-        try{
-            DocumentoEdt modelo = EdtReader.leer(archivo);
+
+        try {
+            DocumentoEdt modelo = EdtReader.leer(archivo.toPath());
             instalarDocumento(AdaptadorDocumento.aDocumento(modelo));
             archivoActual = archivo;
             fechaCreacion = modelo.getFechaCreacion();
             autor = modelo.getAutor();
             modificado = false;
             actualizarEstado();
-        }catch(EdtException ex){
+        } catch (ArchivoCorruptoException ex) {
+            int r = JOptionPane.showConfirmDialog(this,
+                    ex.getMessage() + "\n¿Desea cargar solo el texto?", "Archivo dañado",
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (r == JOptionPane.YES_OPTION) {
+                try {
+                    DocumentoEdt parcial = new DocumentoEdt();
+                    parcial.setTexto(EdtReader.leerSoloTexto(archivo.toPath()));
+                    instalarDocumento(AdaptadorDocumento.aDocumento(parcial));
+                    archivoActual = null;
+                    fechaCreacion = 0;
+                    modificado = true;
+                    actualizarEstado();
+                } catch (EdtException e2) {
+                    JOptionPane.showMessageDialog(this, e2.getMessage(),
+                            "No se pudo recuperar", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+
+        } catch (EdtException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "No se pudo abrir el archivo", JOptionPane.ERROR_MESSAGE);
         }
@@ -149,42 +171,42 @@ public class VentanaPrincipal extends JFrame{
         return guardarEn(archivoActual);
     }
 
-    private boolean guardarComo(){
+    private boolean guardarComo() {
         JFileChooser selector = new JFileChooser();
         selector.setFileFilter(new FileNameExtensionFilter("Documentos EDT (*.edt)", "edt"));
-        if(selector.showSaveDialog(this) != JFileChooser.APPROVE_OPTION){
+        if (selector.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return false;
         }
         File archivo = selector.getSelectedFile();
-        if(!archivo.getName().toLowerCase().endsWith(".edt")){
+        if (!archivo.getName().toLowerCase().endsWith(".edt")) {
             archivo = new File(archivo.getParentFile(), archivo.getName() + ".edt");
         }
-        if(archivo.exists()){
+        if (archivo.exists()) {
             int respuesta = JOptionPane.showConfirmDialog(this,
                     "El archivo ya existe. Desea reemplazarlo?", "Guardar como",
                     JOptionPane.YES_NO_OPTION);
-            if(respuesta != JOptionPane.YES_OPTION){
+            if (respuesta != JOptionPane.YES_OPTION) {
                 return false;
             }
         }
         return guardarEn(archivo);
     }
 
-    private boolean guardarEn(File archivo){
+    private boolean guardarEn(File archivo) {
         DocumentoEdt modelo = getDocumentoActual();
         long ahora = System.currentTimeMillis();
-        if(fechaCreacion == 0){
+        if (fechaCreacion == 0) {
             fechaCreacion = ahora;
         }
         modelo.setFechaCreacion(fechaCreacion);
         modelo.setFechaModificacion(ahora);
-        try{
-            EdtWriter.escribir(modelo, archivo);
+        try {
+            EdtWriter.escribir(modelo, archivo.toPath());
             archivoActual = archivo;
             modificado = false;
             actualizarEstado();
             return true;
-        }catch(EdtException ex){
+        } catch (EdtException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "No se pudo guardar", JOptionPane.ERROR_MESSAGE);
             return false;
@@ -198,55 +220,55 @@ public class VentanaPrincipal extends JFrame{
         }
     }
 
-    private void verEstructura(){
-        if(archivoActual == null){
+    private void verEstructura() {
+        if (archivoActual == null) {
             JOptionPane.showMessageDialog(this, "Primero guarda el documento como .edt");
-        }else{
+        } else {
             JOptionPane.showMessageDialog(this, "Visor hexadecimal pendiente (integrante C)");
         }
     }
 
     private boolean confirmarCambios() {
-        if(!modificado){
+        if (!modificado) {
             return true;
         }
         int respuesta = JOptionPane.showConfirmDialog(this,
                 "Hay cambios sin guardar. Desea guardarlos?", "Cambios sin guardar",
                 JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-        if(respuesta == JOptionPane.YES_OPTION){
+        if (respuesta == JOptionPane.YES_OPTION) {
             return guardar();
         }
         return respuesta == JOptionPane.NO_OPTION;
     }
 
-    private void instalarDocumento(StyledDocument doc){
+    private void instalarDocumento(StyledDocument doc) {
         panel.setDocument(doc);
         doc.addDocumentListener(oyente);
         barra.actualizarDesdeCursor();
     }
 
     private void marcarModificado() {
-        if(!modificado){
+        if (!modificado) {
             modificado = true;
             actualizarEstado();
         }
     }
 
-    private void actualizarEstado(){
+    private void actualizarEstado() {
         String nombre = "Sin titulo";
-        if(archivoActual != null){
+        if (archivoActual != null) {
             nombre = archivoActual.getName();
         }
-        if(modificado){
+        if (modificado) {
             nombre = nombre + " *";
         }
         etiquetaEstado.setText(nombre);
         setTitle(nombre + " - Editor EDT");
     }
 
-    public DocumentoEdt getDocumentoActual(){
+    public DocumentoEdt getDocumentoActual() {
         String titulo = "Sin titulo";
-        if(archivoActual != null){
+        if (archivoActual != null) {
             titulo = archivoActual.getName().replaceFirst("\\.edt$", "");
         }
         DocumentoEdt modelo = AdaptadorDocumento.aModelo(panel.getStyledDocument(), autor, titulo);
@@ -254,11 +276,11 @@ public class VentanaPrincipal extends JFrame{
         return modelo;
     }
 
-    public File getArchivoActual(){
+    public File getArchivoActual() {
         return archivoActual;
     }
 
-    public boolean haySinGuardar(){
+    public boolean haySinGuardar() {
         return modificado;
     }
 }

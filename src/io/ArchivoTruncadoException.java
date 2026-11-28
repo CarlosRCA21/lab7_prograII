@@ -1,4 +1,4 @@
-package editor.io;
+package io;
 
 
 public class ArchivoTruncadoException extends EdtException {

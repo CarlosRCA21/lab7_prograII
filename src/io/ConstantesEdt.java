@@ -2,7 +2,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
-package editor.io;
+package io;
 
 public final class ConstantesEdt {
 
@@ -29,13 +29,10 @@ public final class ConstantesEdt {
             ESTILO_TACHADO = 8, ESTILOS_VALIDOS = 0x0F;
 
     public static final int MIN_FUENTE = 6, MAX_FUENTE = 200;
-    public static final int MAX_FILAS = 50, MAX_COLUMNAS = 20, MAX_ANCHO_COLUMNA = 5000;
+
     public static final float MAX_INTERLINEADO = 10f;
 
     public static final int MIN_BYTES_RUN = 21;
     public static final int MIN_BYTES_PARRAFO = 10;
-    public static final int MIN_BYTES_TABLA = 22;
-    public static final int MIN_BYTES_CELDA = 12;
 
-    public static final char MARCADOR_TABLA = '\uFFFC';
 }
