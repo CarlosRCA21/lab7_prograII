@@ -1,1 +1,4 @@
 /nbproject/private/
+*.edt.bak
+*.edt.bak.tmp
+/build/

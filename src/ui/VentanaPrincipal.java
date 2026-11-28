@@ -23,6 +23,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -39,6 +40,8 @@ public class VentanaPrincipal extends JFrame {
     private boolean modificado = false;
     private long fechaCreacion = 0;
     private String autor = System.getProperty("user.name", "");
+    private String titulo = "";
+    private Autoguardado autoguardado;
 
     private DocumentListener oyente = new DocumentListener() {
         public void insertUpdate(DocumentEvent e) {
@@ -74,6 +77,8 @@ public class VentanaPrincipal extends JFrame {
         panel.addCaretListener(e -> barra.actualizarDesdeCursor());
         instalarDocumento(AdaptadorDocumento.nuevoDocumento());
         actualizarEstado();
+        autoguardado = new Autoguardado(this);
+        autoguardado.iniciar();
     }
 
     private JMenuBar crearMenu() {
@@ -115,6 +120,8 @@ public class VentanaPrincipal extends JFrame {
         instalarDocumento(AdaptadorDocumento.nuevoDocumento());
         archivoActual = null;
         fechaCreacion = 0;
+        autor = System.getProperty("user.name", "");
+        titulo = "";
         modificado = false;
         actualizarEstado();
     }
@@ -137,6 +144,7 @@ public class VentanaPrincipal extends JFrame {
             archivoActual = archivo;
             fechaCreacion = modelo.getFechaCreacion();
             autor = modelo.getAutor();
+            titulo = modelo.getTitulo();
             modificado = false;
             actualizarEstado();
         } catch (ArchivoCorruptoException ex) {
@@ -150,6 +158,7 @@ public class VentanaPrincipal extends JFrame {
                     instalarDocumento(AdaptadorDocumento.aDocumento(parcial));
                     archivoActual = null;
                     fechaCreacion = 0;
+                    titulo = "";
                     modificado = true;
                     actualizarEstado();
                 } catch (EdtException e2) {
@@ -193,6 +202,9 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private boolean guardarEn(File archivo) {
+        if (titulo.isEmpty()) {
+            titulo = archivo.getName().replaceFirst("\\.edt$", "");
+        }
         DocumentoEdt modelo = getDocumentoActual();
         long ahora = System.currentTimeMillis();
         if (fechaCreacion == 0) {
@@ -224,7 +236,7 @@ public class VentanaPrincipal extends JFrame {
         if (archivoActual == null) {
             JOptionPane.showMessageDialog(this, "Primero guarda el documento como .edt");
         } else {
-            JOptionPane.showMessageDialog(this, "Visor hexadecimal pendiente (integrante C)");
+            new VisorHex(this, archivoActual).setVisible(true);
         }
     }
 
@@ -241,9 +253,13 @@ public class VentanaPrincipal extends JFrame {
         return respuesta == JOptionPane.NO_OPTION;
     }
 
-    private void instalarDocumento(StyledDocument doc) {
+    private void instalarDocumento(final StyledDocument doc) {
         panel.setDocument(doc);
-        doc.addDocumentListener(oyente);
+        SwingUtilities.invokeLater(new Runnable() {
+            public void run() {
+                doc.addDocumentListener(oyente);
+            }
+        });
         barra.actualizarDesdeCursor();
     }
 
@@ -267,13 +283,22 @@ public class VentanaPrincipal extends JFrame {
     }
 
     public DocumentoEdt getDocumentoActual() {
-        String titulo = "Sin titulo";
-        if (archivoActual != null) {
-            titulo = archivoActual.getName().replaceFirst("\\.edt$", "");
+        String tituloDocumento = titulo;
+        if (tituloDocumento.isEmpty() && archivoActual != null) {
+            tituloDocumento = archivoActual.getName().replaceFirst("\\.edt$", "");
         }
-        DocumentoEdt modelo = AdaptadorDocumento.aModelo(panel.getStyledDocument(), autor, titulo);
+        DocumentoEdt modelo = AdaptadorDocumento.aModelo(panel.getStyledDocument(), autor, tituloDocumento);
         modelo.setFechaCreacion(fechaCreacion);
         return modelo;
+    }
+
+    public void cargarRespaldo(DocumentoEdt doc) {
+        instalarDocumento(AdaptadorDocumento.aDocumento(doc));
+        fechaCreacion = doc.getFechaCreacion();
+        autor = doc.getAutor();
+        titulo = doc.getTitulo();
+        modificado = true;
+        actualizarEstado();
     }
 
     public File getArchivoActual() {
